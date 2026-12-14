@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KiloTrail</string>
+    <string name="title_activity_main">KiloTrail</string>
+    <string name="package_name">za.co.ipbs.kilotrail</string>
+    <string name="custom_url_scheme">za.co.ipbs.kilotrail</string>
+</resources>

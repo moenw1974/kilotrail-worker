@@ -1,0 +1,9 @@
+{
+  "name": "KiloTrail worker",
+  "short_name": "KiloTrail",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0a1d33",
+  "theme_color": "#0a1d33",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
