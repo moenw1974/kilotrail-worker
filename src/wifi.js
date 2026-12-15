@@ -11,31 +11,53 @@ export const state = { wanted: false, connected: false };
 let network = null;
 let changed = () => {};
 let timer = null;
-let failedAt = 0;
+let joining = false;
+let again = false;
+
+// The time of the last failed try is kept on the phone, so closing the app or an update restarting it does not
+// make Android show its window again straight away. It belongs to one name and password: a changed password is tried at once.
+const KEY = "kt_wifi_failed";
+const idOf = (n) => n.ssid + "\n" + n.password;
+function failedRecently(n) {
+  try {
+    const f = JSON.parse(localStorage.getItem(KEY) || "null");
+    return Boolean(f) && f.id === idOf(n) && Date.now() - f.at < RETRY_AFTER;
+  } catch { return false; }
+}
+function remember(n, failed) {
+  try { failed ? localStorage.setItem(KEY, JSON.stringify({ id: idOf(n), at: Date.now() })) : localStorage.removeItem(KEY); } catch { /* ignore */ }
+}
 
 async function join(force = false) {
   if (!state.wanted || document.hidden) return;
-  if (!force && Date.now() - failedAt < RETRY_AFTER) return;
+  if (joining) { if (force) again = true; return; } // the site details arrive several times while starting: ask Android once, then again only if they changed
+  if (!force && failedRecently(network)) return;
+  joining = true;
+  const asked = network;
+  remember(asked, true); // noted before asking: the app can be closed while Android is still looking
   try {
-    ({ connected: state.connected } = await AppWifi.connect(network));
+    ({ connected: state.connected } = await AppWifi.connect(asked));
   } catch (e) {
     console.warn("work wifi", String(e));
     state.connected = false;
   }
-  failedAt = state.connected ? 0 : Date.now();
+  joining = false;
+  if (state.connected) remember(asked, false);
   changed();
+  if (again) { again = false; void join(true); }
 }
 
 /** Call whenever the site details arrive. `wifi` is {ssid, password} or null. */
 export function use(wifi) {
   if (!Capacitor.isNativePlatform()) return;
-  const same = network?.ssid === wifi?.ssid && network?.password === wifi?.password;
+  const before = network;
+  const same = before?.ssid === wifi?.ssid && before?.password === wifi?.password;
   network = wifi;
   state.wanted = Boolean(wifi?.ssid);
   if (!state.wanted) {
     state.connected = false;
     void AppWifi.release().catch(() => {});
-  } else if (!same || !state.connected) void join(!same);
+  } else if (!same || !state.connected) void join(Boolean(before?.ssid) && !same);
 }
 
 export function start(onChange) {

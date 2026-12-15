@@ -11,13 +11,19 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 /**
  * Joins a Wi-Fi network for this app only (Android 10+). Android does not give the connection to
  * other apps, and this app's traffic is bound to it while it is up.
  */
-@CapacitorPlugin(name = "AppWifi")
+@CapacitorPlugin(
+    name = "AppWifi",
+    permissions = {@Permission(alias = "nearby", strings = {"android.permission.NEARBY_WIFI_DEVICES"})}
+)
 public class AppWifiPlugin extends Plugin {
 
     private ConnectivityManager.NetworkCallback callback;
@@ -34,6 +40,11 @@ public class AppWifiPlugin extends Plugin {
         String password = call.getString("password", "");
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || ssid == null || ssid.isEmpty()) {
             answer(call, false);
+            return;
+        }
+        // Android 13 and newer only lets Android list nearby Wi-Fi networks for the app once it holds this permission.
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("nearby") != PermissionState.GRANTED) {
+            requestPermissionForAlias("nearby", call, "nearbyResult");
             return;
         }
         String wanted = ssid + "\n" + password;
@@ -76,11 +87,17 @@ public class AppWifiPlugin extends Plugin {
                     answered = true;
                 }
             };
-            manager().requestNetwork(request, callback, 30000);
+            manager().requestNetwork(request, callback, 120000);
         } catch (IllegalArgumentException | SecurityException e) {
             drop();
             call.reject(e.getMessage());
         }
+    }
+
+    @PermissionCallback
+    private void nearbyResult(PluginCall call) {
+        if (getPermissionState("nearby") == PermissionState.GRANTED) connect(call);
+        else answer(call, false);
     }
 
     @PluginMethod
