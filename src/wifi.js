@@ -5,20 +5,24 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 
 const AppWifi = registerPlugin("AppWifi");
 const RELEASE_AFTER = 5 * 60_000; // long enough to take a photo or answer a call
+const RETRY_AFTER = 10 * 60_000; // Android shows its own window while it looks for the network, so do not ask again at once
 
 export const state = { wanted: false, connected: false };
 let network = null;
 let changed = () => {};
 let timer = null;
+let failedAt = 0;
 
-async function join() {
+async function join(force = false) {
   if (!state.wanted || document.hidden) return;
+  if (!force && Date.now() - failedAt < RETRY_AFTER) return;
   try {
     ({ connected: state.connected } = await AppWifi.connect(network));
   } catch (e) {
     console.warn("work wifi", String(e));
     state.connected = false;
   }
+  failedAt = state.connected ? 0 : Date.now();
   changed();
 }
 
@@ -31,7 +35,7 @@ export function use(wifi) {
   if (!state.wanted) {
     state.connected = false;
     void AppWifi.release().catch(() => {});
-  } else if (!same || !state.connected) void join();
+  } else if (!same || !state.connected) void join(!same);
 }
 
 export function start(onChange) {
