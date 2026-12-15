@@ -135,12 +135,13 @@ function homeScreen() {
       : `<span>${t("allSent")}</span>`}</div>
     ${wifi.state.wanted ? `<p class="small">${t(wifi.state.connected ? "wifiOn" : "wifiOff")}</p>` : ""}
     ${offline ? `<p class="small">${t("noSignal")}</p>` : ""}
-    ${waiting.filter((i) => i.refused).map((i) => `<div class="note bad">${t("notSent")}: ${esc(i.tag ?? t(i.kind ?? { area: "area", message: "messages", face: "register" }[i.type] ?? "receipt"))}. ${esc(i.refused)} <button data-do="dismiss" data-id="${i.id}">${t("dismiss")}</button></div>`).join("")}
+    ${waiting.filter((i) => i.refused).map((i) => `<div class="note bad">${t("notSent")}: ${esc(i.tag ?? t(i.kind ?? { area: "area", message: "messages", face: "register", report: "daily" }[i.type] ?? "receipt"))}. ${esc(i.refused)} <button data-do="dismiss" data-id="${i.id}">${t("dismiss")}</button></div>`).join("")}
     <div class="bottom">
       <button class="btn big" data-do="weigh">${t("weigh")}</button>
       <button class="btn big outline" data-do="receipt">${t("receipt")}</button>
       <button class="btn big outline" data-do="clock">${t("clock")}</button>
       <button class="btn big outline" data-do="area">${t("area")}</button>
+      ${(site().report_fields ?? []).length ? `<button class="btn big outline" data-do="daily">${t("daily")}</button>` : ""}
       <button class="btn big outline" data-do="messages">${t("messages")}</button>
       <p class="small">${t("version")} ${update.VERSION}
         ${update.native ? `<button class="link" data-do="check">${t("check")}</button>` : ""}
@@ -208,6 +209,44 @@ function areaScreen() {
     <button class="btn big" data-do="saveArea">${t("saveArea")}</button>${back()}</main>`;
 }
 
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayAgo = (n) => ymd(new Date(Date.now() - n * 86400000));
+
+/** The answers already given for the chosen day: from the office, plus anything still waiting to be sent from this phone. */
+function loadReport() {
+  const sent = (site().reports ?? []).find((r) => r.day === form.day)?.answers ?? {};
+  const mine = waiting.filter((i) => i.type === "report" && i.day === form.day && i.site_id === here()?.id && !i.refused).reduce((all, i) => ({ ...all, ...i.values }), {});
+  form.r = { ...sent, ...mine };
+}
+
+/** One question, drawn the way it is answered: count buttons, one tap for percent and yes or no, or a note. */
+function question(f) {
+  const v = form.r?.[f.id] ?? "";
+  const pick = (value, label, wide) => `<button class="tile ${String(v) === String(value) ? "on" : ""}" data-do="rset" data-id="${f.id}:${value}" aria-pressed="${String(v) === String(value)}">${label}</button>`;
+  if (f.kind === "yesno") return `<div class="rq"><p class="label">${esc(f.label)}</p><div class="two">${pick("yes", t("yes"))}${pick("no", t("no"))}</div></div>`;
+  if (f.kind === "percent") return `<div class="rq"><p class="label">${esc(f.label)}</p><div class="pct">${[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => pick(n, n + "%")).join("")}</div></div>`;
+  if (f.kind === "text") return `<label class="field rq">${esc(f.label)}<textarea data-rf="${f.id}" rows="3" maxlength="500">${esc(v)}</textarea></label>`;
+  return `<div class="count"><span>${esc(f.label)}</span>
+    <button data-do="rstep" data-id="${f.id}:-1" aria-label="${esc(f.label)} ${t("less")}">−</button>
+    <input data-rf="${f.id}" inputmode="decimal" maxlength="9" placeholder="0" aria-label="${esc(f.label)}" value="${esc(v)}">
+    <button data-do="rstep" data-id="${f.id}:1" aria-label="${esc(f.label)} ${t("more")}">+</button></div>`;
+}
+
+function dailyScreen() {
+  const sections = [];
+  for (const f of site().report_fields ?? []) {
+    const own = sections.find((s) => s[0] === f.section);
+    if (own) own[1].push(f); else sections.push([f.section, [f]]);
+  }
+  return `${header(t("daily"))}<main>
+    ${sitePick()}
+    ${people(t("whoClock"))}
+    <div class="two">${[["t", dayAgo(0), "dayToday"], ["y", dayAgo(1), "dayYesterday"]].map(([k, d, w]) => `<button class="tile ${form.day === d ? "on" : ""}" data-do="rday" data-id="${k}" aria-pressed="${form.day === d}">${t(w)}</button>`).join("")}</div>
+    ${sections.length ? `<p class="small">${t("dailyHelp")}</p>` : `<p class="small">${t("noReport")}</p>`}
+    ${sections.map(([name, list]) => `<h2 class="rsec">${esc(name)}</h2>${list.map(question).join("")}`).join("")}
+    ${sections.length ? `<button class="btn big" data-do="saveDaily">${t("saveDaily")}</button>` : ""}${back()}</main>`;
+}
+
 function messagesScreen() {
   const got = site().messages ?? [];
   const known = new Set(got.map((m) => m.id));
@@ -271,13 +310,13 @@ function faceScreen() {
 function render() {
   if (!session()) screen = "pair";
   else if (screen === "pair") screen = "home";
-  el.innerHTML = { pair: pairScreen, home: homeScreen, weigh: weighScreen, clock: clockScreen, receipt: receiptScreen, area: areaScreen, messages: messagesScreen, face: faceScreen }[screen]();
+  el.innerHTML = { pair: pairScreen, home: homeScreen, weigh: weighScreen, clock: clockScreen, receipt: receiptScreen, area: areaScreen, messages: messagesScreen, face: faceScreen, daily: dailyScreen }[screen]();
 }
 
 function go(name) {
   screen = name;
   document.querySelector(".toast.bad")?.remove();
-  form = ["weigh", "receipt", "area", "messages", "face"].includes(name) ? { staff_id: get("sorter", ""), stream_id: "" } : {};
+  form = ["weigh", "receipt", "area", "messages", "face", "daily"].includes(name) ? { staff_id: get("sorter", ""), stream_id: "" } : {};
   if (name === "clock") {
     const mine = form;
     navigator.geolocation?.getCurrentPosition(
@@ -340,6 +379,36 @@ const actions = {
     const only = vendorStreams();
     form.stream_id = only.length === 1 ? String(only[0].id) : "";
     render();
+  },
+  daily() {
+    go("daily");
+    form.day = dayAgo(0);
+    loadReport();
+    render();
+    void refresh().then(() => { if (screen === "daily" && !form.touched) { loadReport(); render(); } });
+  },
+  rday(b) { form.day = dayAgo(b.dataset.id === "y" ? 1 : 0); form.touched = false; loadReport(); render(); },
+  rstep(b) {
+    const [k, by] = b.dataset.id.split(":");
+    form.r[k] = Math.min(1000000, Math.max(0, (Number(String(form.r[k] ?? "").replace(",", ".")) || 0) + Number(by)));
+    form.touched = true;
+    render();
+  },
+  rset(b) {
+    const [k, v] = b.dataset.id.split(":");
+    form.r[k] = String(form.r[k]) === v ? "" : v; // a second tap clears the answer
+    form.touched = true;
+    render();
+  },
+  async saveDaily() {
+    const ids = new Set((site().report_fields ?? []).map((f) => String(f.id)));
+    const values = Object.fromEntries(Object.entries(form.r ?? {}).filter(([k, v]) => ids.has(k) && String(v).trim() !== ""));
+    const problem = !form.staff_id ? "needPick" : !Object.keys(values).length ? "needAnything" : null;
+    if (problem) return toast(t(problem), true);
+    set("sorter", form.staff_id);
+    await record({ type: "report", id: crypto.randomUUID(), at: new Date().toISOString(), staff_id: form.staff_id, day: form.day, values });
+    toast(t("dailySaved"));
+    go("home");
   },
   area() { go("area"); void refresh().then(() => screen === "area" && render()); },
   messages() { go("messages"); void refresh().then(() => screen === "messages" && render()); },
@@ -449,6 +518,7 @@ el.addEventListener("click", (e) => {
 el.addEventListener("input", (e) => {
   const name = e.target.dataset.field;
   if (name && e.target.type !== "file") form[name] = e.target.value;
+  if (e.target.dataset.rf) { form.r[e.target.dataset.rf] = e.target.value; form.touched = true; }
 });
 el.addEventListener("change", async (e) => {
   if (e.target.matches("[data-site]")) {
@@ -490,10 +560,18 @@ setInterval(() => void send(), 30000);
 // New messages from the office, while the person is looking at them and not busy typing.
 setInterval(() => screen === "messages" && !document.hidden && document.activeElement?.tagName !== "INPUT" && void refresh().then(() => screen === "messages" && render()), 20000);
 
+// Android applies the phone's font size setting to the whole app. Follow it up to 115%; above that the screens break up.
+const probe = document.body.appendChild(document.createElement("div"));
+probe.textContent = "x";
+probe.style.cssText = "position:absolute;visibility:hidden;font-size:20px;line-height:1";
+const zoom = probe.offsetHeight / 20;
+probe.remove();
+if (zoom > 1.15) document.documentElement.style.fontSize = `${(16 * 1.15) / zoom}px`;
+
 waiting = await queued();
 render();
 // Busy = the person is on a task screen or typing a pairing code: no reload then.
-void update.start({ busy: () => ["weigh", "clock", "receipt", "area", "face"].includes(screen) || Boolean(form.code) || Boolean(form.body), changed: () => screen === "home" && render() });
+void update.start({ busy: () => ["weigh", "clock", "receipt", "area", "face", "daily"].includes(screen) || Boolean(form.code) || Boolean(form.body), changed: () => screen === "home" && render() });
 wifi.start(() => { if (screen === "home") render(); if (wifi.state.connected) void send(); });
 useWifi();
 void refresh().then(send);

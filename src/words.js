@@ -24,6 +24,8 @@ export const words = {
     area: "Photo of an area", whichArea: "Which area?", noAreas: "No areas yet. Ask the office to add them.", when: "What is this?", morning: "Morning check", afternoon: "Afternoon check", problem: "A problem",
     areaNote: "Note", areaPhoto: "Photograph the area", saveArea: "Save photo", areaSaved: "Photo saved", needArea: "Choose the area.", needWhen: "Choose morning, afternoon or a problem.",
     messages: "Messages", noMessages: "No messages yet.", write: "Your message", sendMsg: "Send message", needMessage: "Write a message first.", sending: "Waiting to send", office: "Office",
+    daily: "Daily report", dayToday: "Today", dayYesterday: "Yesterday", dailyHelp: "Fill in what applies. Anything you leave empty is not reported.", yes: "Yes", no: "No",
+    saveDaily: "Save report", dailySaved: "Report saved", needAnything: "Fill in at least one line.", noReport: "The office has not set up a daily report yet.",
     badServer: "Could not reach that server. Check the address and your signal.",
   },
   af: {
@@ -50,6 +52,8 @@ export const words = {
     area: "Foto van 'n area", whichArea: "Watter area?", noAreas: "Nog geen areas nie. Vra die kantoor om dit by te voeg.", when: "Wat is dit?", morning: "Oggendkontrole", afternoon: "Middagkontrole", problem: "'n Probleem",
     areaNote: "Nota", areaPhoto: "Neem 'n foto van die area", saveArea: "Stoor foto", areaSaved: "Foto gestoor", needArea: "Kies die area.", needWhen: "Kies oggend, middag of 'n probleem.",
     messages: "Boodskappe", noMessages: "Nog geen boodskappe nie.", write: "Jou boodskap", sendMsg: "Stuur boodskap", needMessage: "Skryf eers 'n boodskap.", sending: "Wag om te stuur", office: "Kantoor",
+    daily: "Daaglikse verslag", dayToday: "Vandag", dayYesterday: "Gister", dailyHelp: "Vul in wat van toepassing is. Wat jy leeg los, word nie gerapporteer nie.", yes: "Ja", no: "Nee",
+    saveDaily: "Stoor verslag", dailySaved: "Verslag gestoor", needAnything: "Vul ten minste een reël in.", noReport: "Die kantoor het nog nie 'n daaglikse verslag opgestel nie.",
     badServer: "Kon nie die bediener bereik nie. Kyk na die adres en jou sein.",
   },
 };
