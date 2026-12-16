@@ -8,8 +8,6 @@ const feed = process.env.UPDATE_FEED || "https://github.com/moenw1974/kilotrail-
 
 rmSync("www", { recursive: true, force: true });
 cpSync("static", "www", { recursive: true });
-cpSync("node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2", "www/fonts/bricolage.woff2");
-cpSync("node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2", "www/fonts/source-serif.woff2");
 await build({
   entryPoints: ["src/main.js"], bundle: true, format: "esm", target: "es2022", outfile: "www/app.js",
   minify: true, define: { __APP_VERSION__: JSON.stringify(version), __FEED__: JSON.stringify(feed) },
