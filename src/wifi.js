@@ -35,11 +35,12 @@ async function join(force = false) {
   if (!force && failedRecently(network)) return;
   joining = true;
   const asked = network;
-  remember(asked, true); // noted before asking: the app can be closed while Android is still looking
   try {
     const r = await AppWifi.connect(asked);
     state.connected = Boolean(r.connected);
-    if (r.off) remember(asked, false); // the phone's Wi-Fi is off: nothing was asked of Android, so there is nothing to wait out
+    // Only a try that really ended without the network counts as failed. Closing the app mid-try, or Wi-Fi being off, does not,
+    // so reopening the app asks again at once.
+    if (!r.connected && !r.off) remember(asked, true);
   } catch (e) {
     console.warn("work wifi", String(e));
     state.connected = false;

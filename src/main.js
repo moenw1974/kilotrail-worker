@@ -137,7 +137,7 @@ function homeScreen() {
     ${offline ? `<p class="small">${t("noSignal")}</p>` : ""}
     ${waiting.filter((i) => i.refused).map((i) => `<div class="note bad">${t("notSent")}: ${esc(i.tag ?? t(i.kind ?? { area: "area", message: "messages", face: "register", report: "daily" }[i.type] ?? "receipt"))}. ${esc(i.refused)} <button data-do="dismiss" data-id="${i.id}">${t("dismiss")}</button></div>`).join("")}
     <div class="bottom">
-      <button class="btn big" data-do="weigh">${t("weigh")}</button>
+      <button class="btn big" data-do="weigh">${weighWord()}</button>
       <button class="btn big outline" data-do="receipt">${t("receipt")}</button>
       <button class="btn big outline" data-do="clock">${t("clock")}</button>
       <button class="btn big outline" data-do="area">${t("area")}</button>
@@ -149,13 +149,21 @@ function homeScreen() {
     </div></main>`;
 }
 
+/** What this site weighs: just bags, just bins, or both (then the person chooses). */
+const weighs = () => here()?.weighs ?? "both";
+const single = () => (weighs() === "both" ? null : weighs());
+const container = () => single() ?? (form.container === "bin" ? "bin" : "bag");
+const weighWord = () => t(weighs() === "bin" ? "weighBin" : weighs() === "bag" ? "weighBag" : "weigh");
+
 function weighScreen() {
-  return `${header(t("weigh"))}<main>
+  return `${header(weighWord())}<main>
     ${sitePick()}
     ${people(t("who"))}
-    <p class="label">${t("what")}</p>
+    ${single() ? "" : `<p class="label">${t("container")}</p>
+    <div class="tiles">${["bag", "bin"].map((c) => `<button class="tile ${container() === c ? "on" : ""}" data-do="container" data-id="${c}" aria-pressed="${container() === c}">${t(c === "bin" ? "cBin" : "cBag")}</button>`).join("")}</div>`}
+    <p class="label">${t(container() === "bin" ? "whatBin" : "what")}</p>
     <div class="tiles">${site().streams.map((s) => `<button class="tile ${String(form.stream_id) === String(s.id) ? "on" : ""}" data-do="stream" data-id="${s.id}" aria-pressed="${String(form.stream_id) === String(s.id)}">${esc(s.name)}</button>`).join("")}</div>
-    <label class="field">${t("tag")}<input data-field="tag" autocapitalize="characters" maxlength="40" value="${esc(form.tag ?? "")}"></label>
+    <label class="field">${t(container() === "bin" ? "tagBin" : "tag")}<input data-field="tag" autocapitalize="characters" maxlength="40" value="${esc(form.tag ?? "")}"></label>
     <label class="field">${t("weight")}<input data-field="weight_kg" class="huge" inputmode="decimal" maxlength="6" value="${esc(form.weight_kg ?? "")}"></label>
     ${camera(`${t("photo")} (${t("optional")})`, "environment")}
     <button class="btn big" data-do="saveBag">${t("save")}</button>${back()}</main>`;
@@ -316,7 +324,7 @@ function render() {
 function go(name) {
   screen = name;
   document.querySelector(".toast.bad")?.remove();
-  form = ["weigh", "receipt", "area", "messages", "face", "daily"].includes(name) ? { staff_id: get("sorter", ""), stream_id: "" } : {};
+  form = ["weigh", "receipt", "area", "messages", "face", "daily"].includes(name) ? { staff_id: get("sorter", ""), stream_id: "", container: get("container", "bag") } : {};
   if (name === "clock") {
     const mine = form;
     navigator.geolocation?.getCurrentPosition(
@@ -451,6 +459,7 @@ const actions = {
     go("home");
   },
   stream(b) { form.stream_id = b.dataset.id; render(); },
+  container(b) { form.container = b.dataset.id; set("container", b.dataset.id); render(); },
   kind(b) { form.kind = b.dataset.id; render(); },
   async send() { await send(); },
   async restart() { screen = "home"; await update.apply(); },
@@ -463,7 +472,9 @@ const actions = {
   async dismiss(b) { await drop(b.dataset.id); waiting = await queued(); render(); },
   async unpair() {
     if ((await queued()).length) return toast(t("unpairBlocked"), true);
+    // Two questions, so a stray tap cannot unpair a phone that staff then cannot pair again without the office.
     if (!confirm(t("unpairAsk"))) return;
+    if (!confirm(t("unpairAsk2"))) return;
     set("session", null);
     set("site", null);
     useWifi();
@@ -494,7 +505,7 @@ const actions = {
     if (problem) return toast(t(problem), true);
     const now = new Date().toISOString();
     set("sorter", form.staff_id);
-    await record({ type: "bag", id: crypto.randomUUID(), at: now, staff_id: form.staff_id, stream_id: form.stream_id, tag: form.tag.trim(), weight_kg: weight, photo: form.photo });
+    await record({ type: "bag", id: crypto.randomUUID(), at: now, staff_id: form.staff_id, stream_id: form.stream_id, tag: form.tag.trim(), weight_kg: weight, container: container(), photo: form.photo });
     toast(`${t("saved")}: ${kg(weight)}`);
     go("weigh"); // ready for the next bag
   },
