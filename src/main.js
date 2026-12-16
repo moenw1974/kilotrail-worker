@@ -129,7 +129,7 @@ function homeScreen() {
     ${sitePick()}
     ${update.state.ready ? `<div class="note">${t("ready")} <button data-do="restart">${t("restart")}</button></div>` : ""}
     ${update.state.needsApp ? `<div class="note">${t("bigger")}</div>` : ""}
-    <section class="total"><span>${t("today")}</span><b>${kg(bags.reduce((a, b) => a + Number(b.weight_kg), 0))}</b><span>${bags.length} ${t(bags.length === 1 ? "bag" : "bags")}</span></section>
+    <section class="total"><span>${t("today")}</span><b>${kg(bags.reduce((a, b) => a + Number(b.weight_kg), 0))}</b><span>${bags.length} ${t(countWord(bags.length))}</span></section>
     <div class="sync">${pending.length
       ? `<span>${pending.length} ${t("waiting")}</span><button data-do="send">${t("send")}</button>`
       : `<span>${t("allSent")}</span>`}</div>
@@ -153,6 +153,7 @@ function homeScreen() {
 const weighs = () => here()?.weighs ?? "both";
 const single = () => (weighs() === "both" ? null : weighs());
 const container = () => single() ?? (form.container === "bin" ? "bin" : "bag");
+const countWord = (n) => (weighs() === "bin" ? "bin" : weighs() === "bag" ? "bag" : "item") + (n === 1 ? "" : "s");
 const weighWord = () => t(weighs() === "bin" ? "weighBin" : weighs() === "bag" ? "weighBag" : "weigh");
 
 function weighScreen() {
@@ -225,6 +226,8 @@ function loadReport() {
   const sent = (site().reports ?? []).find((r) => r.day === form.day)?.answers ?? {};
   const mine = waiting.filter((i) => i.type === "report" && i.day === form.day && i.site_id === here()?.id && !i.refused).reduce((all, i) => ({ ...all, ...i.values }), {});
   form.r = { ...sent, ...mine };
+  // Pictures taken earlier and still waiting to be sent show again, like the typed answers.
+  form.rp = waiting.filter((i) => i.type === "report" && i.day === form.day && i.site_id === here()?.id && !i.refused).reduce((all, i) => ({ ...all, ...(i.photos ?? {}) }), {});
 }
 
 /** One question, drawn the way it is answered: count buttons, one tap for percent and yes or no, or a note. */
@@ -233,6 +236,12 @@ function question(f) {
   const pick = (value, label, wide) => `<button class="tile ${String(v) === String(value) ? "on" : ""}" data-do="rset" data-id="${f.id}:${value}" aria-pressed="${String(v) === String(value)}">${label}</button>`;
   if (f.kind === "yesno") return `<div class="rq"><p class="label">${esc(f.label)}</p><div class="two">${pick("yes", t("yes"))}${pick("no", t("no"))}</div></div>`;
   if (f.kind === "percent") return `<div class="rq"><p class="label">${esc(f.label)}</p><div class="pct">${[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => pick(n, n + "%")).join("")}</div></div>`;
+  if (f.kind === "photo") {
+    const shot = form.rp?.[f.id];
+    return `<div class="rq"><p class="label">${esc(f.label)}</p>
+      ${shot ? `<img class="shot" alt="" src="data:image/jpeg;base64,${shot}">` : v ? `<p class="small">${t("photoSent")}</p>` : ""}
+      <label class="btn outline file">${shot || v ? t("retake") : t("takePhoto")}<input type="file" accept="image/*" capture="environment" data-rphoto="${f.id}"></label></div>`;
+  }
   if (f.kind === "text") return `<label class="field rq">${esc(f.label)}<textarea data-rf="${f.id}" rows="3" maxlength="500">${esc(v)}</textarea></label>`;
   return `<div class="count"><span>${esc(f.label)}</span>
     <button data-do="rstep" data-id="${f.id}:-1" aria-label="${esc(f.label)} ${t("less")}">−</button>
@@ -393,7 +402,13 @@ const actions = {
     form.day = dayAgo(0);
     loadReport();
     render();
-    void refresh().then(() => { if (screen === "daily" && !form.touched) { loadReport(); render(); } });
+    const before = JSON.stringify((site().report_fields ?? []).map((f) => [f.id, f.label, f.kind]));
+    void refresh().then(() => {
+      if (screen !== "daily") return;
+      if (!form.touched) { loadReport(); render(); }
+      // The office added, renamed or removed a question: show it, keeping the answers already given.
+      else if (JSON.stringify((site().report_fields ?? []).map((f) => [f.id, f.label, f.kind])) !== before) render();
+    });
   },
   rday(b) { form.day = dayAgo(b.dataset.id === "y" ? 1 : 0); form.touched = false; loadReport(); render(); },
   rstep(b) {
@@ -409,12 +424,15 @@ const actions = {
     render();
   },
   async saveDaily() {
-    const ids = new Set((site().report_fields ?? []).map((f) => String(f.id)));
+    const asked = site().report_fields ?? [];
+    const ids = new Set(asked.filter((f) => f.kind !== "photo").map((f) => String(f.id)));
     const values = Object.fromEntries(Object.entries(form.r ?? {}).filter(([k, v]) => ids.has(k) && String(v).trim() !== ""));
-    const problem = !form.staff_id ? "needPick" : !Object.keys(values).length ? "needAnything" : null;
+    const photoIds = new Set(asked.filter((f) => f.kind === "photo").map((f) => String(f.id)));
+    const photos = Object.fromEntries(Object.entries(form.rp ?? {}).filter(([k, v]) => photoIds.has(k) && v));
+    const problem = !form.staff_id ? "needPick" : !Object.keys(values).length && !Object.keys(photos).length ? "needAnything" : null;
     if (problem) return toast(t(problem), true);
     set("sorter", form.staff_id);
-    await record({ type: "report", id: crypto.randomUUID(), at: new Date().toISOString(), staff_id: form.staff_id, day: form.day, values });
+    await record({ type: "report", id: crypto.randomUUID(), at: new Date().toISOString(), staff_id: form.staff_id, day: form.day, values, photos });
     toast(t("dailySaved"));
     go("home");
   },
@@ -555,6 +573,14 @@ el.addEventListener("change", async (e) => {
     form.area_id = e.target.value;
     if (usual && !form.stream_id) form.stream_id = String(usual);
     return render();
+  }
+  if (e.target.dataset.rphoto && e.target.files[0]) {
+    const own = form;
+    const shot = await shrink(e.target.files[0]);
+    own.rp = { ...own.rp, [e.target.dataset.rphoto]: shot };
+    own.touched = true;
+    if (form === own) render();
+    return;
   }
   if (e.target.type !== "file" || !e.target.files[0]) return;
   const mine = form;
