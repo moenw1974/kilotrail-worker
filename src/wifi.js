@@ -5,7 +5,8 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 
 const AppWifi = registerPlugin("AppWifi");
 const RELEASE_AFTER = 5 * 60_000; // long enough to take a photo or answer a call
-const RETRY_AFTER = 10 * 60_000; // Android shows its own window while it looks for the network, so do not ask again at once
+const RETRY_AFTER = 3 * 60_000; // Android shows its own window while it looks for the network, so do not ask again at once
+const TICK = 10_000; // while the app is open and not joined, look again this often (a try is skipped while a failed one is recent)
 
 export const state = { wanted: false, connected: false };
 let network = null;
@@ -36,7 +37,9 @@ async function join(force = false) {
   const asked = network;
   remember(asked, true); // noted before asking: the app can be closed while Android is still looking
   try {
-    ({ connected: state.connected } = await AppWifi.connect(asked));
+    const r = await AppWifi.connect(asked);
+    state.connected = Boolean(r.connected);
+    if (r.off) remember(asked, false); // the phone's Wi-Fi is off: nothing was asked of Android, so there is nothing to wait out
   } catch (e) {
     console.warn("work wifi", String(e));
     state.connected = false;
@@ -64,6 +67,8 @@ export function start(onChange) {
   if (!Capacitor.isNativePlatform()) return;
   changed = onChange;
   void AppWifi.addListener("lost", () => { state.connected = false; changed(); });
+  // The app can sit open for hours. Without this a failed try (Wi-Fi was off, out of range) was never repeated until the app was closed and opened.
+  setInterval(() => { if (state.wanted && !state.connected && !document.hidden) void join(); }, TICK);
   document.addEventListener("visibilitychange", () => {
     clearTimeout(timer);
     if (!document.hidden) void join();

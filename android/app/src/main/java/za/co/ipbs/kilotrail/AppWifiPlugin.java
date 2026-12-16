@@ -52,6 +52,13 @@ public class AppWifiPlugin extends Plugin {
             answer(call, true);
             return;
         }
+        // Wi-Fi switched off on the phone: Android cannot join anything, so say so at once instead of
+        // putting up its own window. The app asks again by itself when Wi-Fi comes back on.
+        android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wm != null && !wm.isWifiEnabled()) {
+            call.resolve(new JSObject().put("connected", false).put("off", true));
+            return;
+        }
         drop();
         current = wanted;
         try {
