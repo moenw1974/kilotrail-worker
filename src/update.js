@@ -26,7 +26,10 @@ export async function apply() {
   await CapacitorUpdater.set({ id }).catch(() => {});
 }
 
-export async function check() {
+let lastResult = "latest";
+export const check = async () => (lastResult = await runCheck());
+
+async function runCheck() {
   if (!native || checking) return "latest";
   checking = true;
   lastCheck = Date.now();
@@ -70,6 +73,8 @@ export async function start(options) {
   try { pending = JSON.parse(localStorage.getItem("kt.update")); } catch { pending = null; }
   await apply(); // downloaded last time but not started yet
   void check();
+  // Opening the app also joins the work Wi-Fi, which can cut the first check off. Try again until one gets through.
+  setInterval(() => { if (lastResult === "offline" && !document.hidden) void check(); }, 30_000);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) void apply();
     else if (Date.now() - lastCheck > 10 * 60_000) void check();
