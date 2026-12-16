@@ -112,7 +112,7 @@ const camera = (label, facing) => `<label class="btn outline file">${form.photo 
 
 function pairScreen() {
   return `${header("KiloTrail")}<main>
-    <h1>${t("pairTitle")}</h1><p>${t("pairHelp")}</p>
+    <img class="logo" src="logo.png" alt="KiloTrail"><h1>${t("pairTitle")}</h1><p>${t("pairHelp")}</p>
     ${update.native ? `<label class="field">${t("server")}<input data-field="server" type="url" inputmode="url" autocapitalize="off" placeholder="https://" value="${esc(form.server ?? get("server", ""))}"></label>` : ""}
     <label class="field">${t("code")}<input data-field="code" inputmode="numeric" maxlength="8" value="${esc(form.code ?? "")}"></label>
     <button class="btn" data-do="pair">${t("pair")}</button>

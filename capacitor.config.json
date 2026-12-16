@@ -2,7 +2,7 @@
   "appId": "za.co.ipbs.kilotrail",
   "appName": "KiloTrail",
   "webDir": "www",
-  "android": { "backgroundColor": "#1c1c1b" },
+  "android": { "backgroundColor": "#0d7a5f" },
   "plugins": {
     "SystemBars": { "style": "DARK" },
     "CapacitorUpdater": {

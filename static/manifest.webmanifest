@@ -3,7 +3,7 @@
   "short_name": "KiloTrail",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#1c1c1b",
-  "theme_color": "#1c1c1b",
+  "background_color": "#0d7a5f",
+  "theme_color": "#0d7a5f",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

@@ -1,18 +1,18 @@
 @font-face { font-family: "Geist"; src: url(fonts/geist.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
-:root { --navy: #1c1c1b; --blue: #0d7a5f; --cyan: #8fd0b9; --paper: #fafaf9; --line: #e4e4e3; --ink: #1c1c1b; --soft: #6b6b68; --red: #a3262c; --tint: #e8f3ef; }
+:root { --navy: #1c1c1b; --blue: #0d7a5f; --cyan: #8fd0b9; --paper: #fafaf9; --line: #e4e4e3; --ink: #1c1c1b; --soft: #6b6b68; --red: #a3262c; --tint: #e8f3ef; --head: #0d7a5f; }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--paper); color: var(--ink); font: 1rem/1.45 "Geist", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
 h1, button, .btn, .tile, header, .total b, .label, .field { font-family: "Geist", system-ui, sans-serif; }
 h1 { font-size: 1.35rem; line-height: 1.2; }
 /* Android draws the app behind the status and navigation bars. Solid strips stop scrolled content showing under them. */
-body::before, body::after { content: ""; position: fixed; left: 0; right: 0; background: var(--navy); z-index: 4; pointer-events: none; }
+body::before, body::after { content: ""; position: fixed; left: 0; right: 0; background: var(--head); z-index: 4; pointer-events: none; }
 body::before { top: 0; height: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); }
 body::after { bottom: 0; height: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); }
-header { background: var(--navy); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+header { background: var(--head); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 12px;
   padding: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top))) 16px 12px; }
 header b { display: block; font-size: 1.05rem; line-height: 1.25; }
-header span { display: block; font-size: .85rem; color: var(--cyan); }
-header .lang { min-height: 44px; padding: 0 14px; background: none; color: #fff; border: 1px solid #4a4a47; border-radius: 10px; font-weight: 600; }
+header span { display: block; font-size: .85rem; color: #d3efe5; }
+header .lang { min-height: 44px; padding: 0 14px; background: none; color: #fff; border: 1px solid #ffffff88; border-radius: 10px; font-weight: 600; }
 main { max-width: 520px; margin: 0 auto; padding: 18px 16px calc(24px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom))); display: flex; flex-direction: column; gap: 14px; }
 button { font: inherit; font-family: "Geist", system-ui, sans-serif; cursor: pointer; color: var(--ink); }
 .btn { display: block; width: 100%; min-height: 52px; padding: 12px; text-align: center; font-weight: 700; font-size: 1.02rem; background: var(--blue); color: #fff; border: 2px solid var(--blue); border-radius: 14px; }
@@ -60,3 +60,5 @@ textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 14px; fon
 .toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom))); max-width: 488px; margin: 0 auto; z-index: 5;
   background: var(--navy); color: #fff; padding: 14px 18px; border-radius: 12px; font-family: "Geist", system-ui, sans-serif; font-weight: 600; text-align: center; }
 .toast.bad { background: var(--red); }
+
+.logo { display: block; width: 168px; height: auto; margin: 4px auto 0; }
